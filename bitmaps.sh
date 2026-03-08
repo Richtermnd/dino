@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-bitmaps=$(ls *.bitmap)
+bitmaps=$(ls bitmps)
 
 for bitmap in $bitmaps
 do
