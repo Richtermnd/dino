@@ -5,10 +5,14 @@
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "esp_lcd_io_i2c.h"
-#include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_ssd1306.h"
 
+
+#include "game.h"
+
+#define BITMAP_IMPLEMENTATION
+#include "bitmap.h"
 
 #define BUTTON_UP_GPIO    2
 #define BUTTON_DOWN_GPIO  3
@@ -23,8 +27,7 @@
 #define DISPLAY_WIDTH 128
 #define DISPLAY_HEIGHT 64
 
-
-const char *TAG = "Dino";
+static const char *TAG = "Dino";
 
 esp_err_t init_buttons() {
     // for both buttons
@@ -79,8 +82,8 @@ esp_err_t init_ssd1306(esp_lcd_panel_handle_t *out_panel) {
     return ESP_OK;
 }
 
-
-uint8_t bitmap[DISPLAY_WIDTH * DISPLAY_HEIGHT] = {0};
+static uint8_t pixels[(DISPLAY_WIDTH * DISPLAY_HEIGHT) / 8] = {0};
+bitmap_t display = {};
 
 void app_main(void) {
     ESP_ERROR_CHECK(init_buttons());
@@ -91,21 +94,31 @@ void app_main(void) {
     ESP_ERROR_CHECK(esp_lcd_panel_reset(panel));
     ESP_ERROR_CHECK(esp_lcd_panel_init(panel));
     ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel, 1));
+    ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel, 1, 1));
 
 
+	game_init();
+    display = bitmap_ssd1306(DISPLAY_WIDTH, DISPLAY_HEIGHT, pixels);
     int up_state = gpio_get_level(BUTTON_UP_GPIO);
     int down_state = gpio_get_level(BUTTON_DOWN_GPIO);
+	uint32_t buttons;
     for (;;) {
-        esp_lcd_panel_draw_bitmap(panel, 0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT, bitmap);
+		buttons = 0;
         up_state = gpio_get_level(BUTTON_UP_GPIO);
         down_state = gpio_get_level(BUTTON_DOWN_GPIO);
         if (!up_state) {
+			buttons |= (1 << UP);
             printf("up\n");
         }
         if (!down_state) {
+			buttons |= (1 << DOWN);
             printf("down\n");
         }
+		// printf("%ld\n", buttons);
 
-        vTaskDelay(pdMS_TO_TICKS(50));
+		game_update(buttons);
+		game_render(display);
+		esp_lcd_panel_draw_bitmap(panel, 0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT, pixels);
+        vTaskDelay(pdMS_TO_TICKS(1000 / 30));
     }
 }
